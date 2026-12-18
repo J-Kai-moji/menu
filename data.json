@@ -4405,7 +4405,9 @@
     "cat": "meat",
     "emoji": "🥩",
     "note": "",
-    "tags": [],
+    "tags": [
+      "B站"
+    ],
     "ingredients": "豆瓣酱、柱候酱、白萝卜、青红线椒"
   },
   {
@@ -4414,7 +4416,9 @@
     "cat": "staple",
     "emoji": "🍚",
     "note": "",
-    "tags": [],
+    "tags": [
+      "B站"
+    ],
     "ingredients": "咸肉/腊肠、青菜、猪油"
   }
 ]

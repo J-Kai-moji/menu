@@ -1,4 +1,4 @@
-const CACHE = 'family-menu-v49';
+const CACHE = 'family-menu-v50';
 const BASE = '/menu';
 const ASSETS = [
   BASE + '/',

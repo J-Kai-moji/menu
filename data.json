@@ -4398,5 +4398,23 @@
     "note": "",
     "tags": [],
     "ingredients": "韩式辣椒酱、西葫芦、香菇、胡萝卜、包菜、菠菜、黄豆芽、肥牛、金枪鱼罐头"
+  },
+  {
+    "id": "d540",
+    "name": "红焖牛排骨",
+    "cat": "meat",
+    "emoji": "🥩",
+    "note": "",
+    "tags": [],
+    "ingredients": "豆瓣酱、柱候酱、白萝卜、青红线椒"
+  },
+  {
+    "id": "d541",
+    "name": "咸肉菜饭",
+    "cat": "staple",
+    "emoji": "🍚",
+    "note": "",
+    "tags": [],
+    "ingredients": "咸肉/腊肠、青菜、猪油"
   }
 ]

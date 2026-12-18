@@ -45,12 +45,12 @@
 
 1. **混合架构**：`data.json` 是官方菜库；`localStorage` 存家人自己加的菜、想吃标记、今日菜单本地副本。`syncFromServer()` 每次启动/切回前台拉 `data.json`，**服务端为准**：会清理 id 以 `d` 开头但服务器已不存在的菜，因此删除只需从 `data.json` 移除。
 2. **内嵌种子数据** `SEED_DISHES`（`index.html:1180` 起）只是首次离线兜底，**无需随菜品更新**，不要手动维护。
-3. **版本号**：`APP_VERSION`（`index.html:987`）变化时清空本地菜品缓存强制重拉（Token 与今日菜单保留）。历史约定：**每次发版同时升 `APP_VERSION` 和 `sw.js:1` 的 `CACHE` 版本**（如 v127 / family-menu-v47）。纯加菜由应用内路径完成时不升版本，靠 network-first 生效。
+3. **版本号**：`APP_VERSION`（`index.html:987`）变化时清空本地菜品缓存强制重拉（Token 与今日菜单保留）。历史约定：**每次发版同时升 `APP_VERSION` 和 `sw.js:1` 的 `CACHE` 版本**（如 v128 / family-menu-v48）。纯加菜由应用内路径完成时不升版本，靠 network-first 生效。
 4. **管理员 Token**：应用内写 GitHub 需要 Personal Access Token（Fine-grained → `J-Kai-moji/menu` → Contents 读写），存在 `localStorage['fm_gh_token']`。入口是**长按页面大标题 3 秒**（`index.html:2157` 附近的 `.header` 长按监听，触发 `promptToken()`），无 Token 时今日菜单仅本机可见。
 5. **今日菜单云同步**：任何设备加/删菜都 `PUT today.json`（`pushTodayOp`，op 类型 `set`/`add`/`remove`/`clear`，409 冲突重试 3 次）；其他设备轮询（有 Token 10s、无 Token 30s，均带 ETag 避免限流）。
 6. **CDN 回退**：`fetchWithCdnFallback()` 逐个尝试 raw/CDN 地址，GitHub 被墙时仍能读；失败按 30s→5min 退避重试。
 7. **本地开发注意**：`sw.js` 与 `manifest.json` 写死 `/menu/` 前缀，`localhost:3000` 根路径下 SW 注册会 404、不是 bug；真机/线上才走 `/menu/`。
-8. **访问密码锁屏（轻量门禁，2026-12-18 加）**：页面 `#lockScreen` 盖住整个界面，密码用 PBKDF2-SHA256（`LOCK_SALT`/`LOCK_ITER`/`LOCK_HASH` 三个常量，150000 次迭代）校验，解锁状态存 `sessionStorage['fm_unlocked_v1']`（关掉标签页/重开要重新输）。**它只挡随手打开的人**：`data.json` 仍是公开明文、可直接读，种子菜库 `SEED_DISHES` 也没加密。改密码：换新随机 16 字节 salt，重新算 PBKDF2 哈希，替换三个常量并升版本号。
+8. **访问密码锁屏（轻量门禁，2026-12-18 加）**：页面 `#lockScreen` 盖住整个界面，密码用 PBKDF2-SHA256（`LOCK_SALT`/`LOCK_ITER`/`LOCK_HASH` 三个常量，150000 次迭代）校验，解锁状态存 `localStorage['fm_unlocked_v1']`（持久保存，关标签页/重开应用不用再输；清掉浏览器数据或该键才会重新上锁；换设备也要输一次）。**它只挡随手打开的人**：`data.json` 仍是公开明文、可直接读，种子菜库 `SEED_DISHES` 也没加密。改密码：换新随机 16 字节 salt，重新算 PBKDF2 哈希，替换三个常量并升版本号。
 
 ## 改动规则
 

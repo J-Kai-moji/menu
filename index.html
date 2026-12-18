@@ -833,8 +833,8 @@
         <button id="lockBtn" onclick="submitLockPassword()">解锁</button>
     </div>
     <script>
-        // 已在本会话解锁过就直接隐藏锁屏（首屏绘制前执行）
-        try { if (sessionStorage.getItem('fm_unlocked_v1') === '1') document.getElementById('lockScreen').style.display = 'none'; } catch (e) {}
+        // 已在本机解锁过就直接隐藏锁屏（首屏绘制前执行；持久保存，关标签页重开不用再输）
+        try { if (localStorage.getItem('fm_unlocked_v1') === '1') document.getElementById('lockScreen').style.display = 'none'; } catch (e) {}
     </script>
 
     <!-- ==================== 菜单浏览页 ==================== -->
@@ -984,7 +984,7 @@
         // data.json → 官方菜库（由管理员维护，推送到 GitHub 自动同步）
         // localStorage → 家人自己添加的菜 + 所有"想吃"标记
 
-        const APP_VERSION = '127';  // 每次更新菜品后改这个数字，APP自动刷新数据
+        const APP_VERSION = '128';  // 每次更新菜品后改这个数字，APP自动刷新数据
 
         const STORE_KEY = 'fm_dishes_v2';
         const WANT_KEY = 'fm_wants_v2';
@@ -2255,7 +2255,7 @@
                 if (!(window.crypto && crypto.subtle)) throw new Error('当前环境不支持安全校验');
                 const h = await lockDerive(pw);
                 if (h === LOCK_HASH) {
-                    try { sessionStorage.setItem(LOCK_UNLOCKED_KEY, '1'); } catch (e) {}
+                    try { localStorage.setItem(LOCK_UNLOCKED_KEY, '1'); } catch (e) {}
                     document.getElementById('lockScreen').style.display = 'none';
                     document.body.classList.remove('locked');
                     input.value = '';

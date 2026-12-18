@@ -806,9 +806,36 @@
             .dish-want { padding: 4px 8px; font-size: 12px; }
             .today-list { padding: 0 10px 100px; }
         }
+
+        /* ===== 访问密码锁屏（轻量门禁）===== */
+        body.locked { overflow: hidden; }
+        #lockScreen { position: fixed; inset: 0; z-index: 100000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: linear-gradient(160deg, #fdf6ee 0%, #f6e3cf 100%); }
+        #lockScreen .lock-icon { font-size: 54px; line-height: 1; }
+        #lockScreen h2 { margin: 0; font-size: 20px; font-weight: 600; color: var(--text); }
+        #lockScreen p { margin: 0; font-size: 13px; color: var(--text-secondary); text-align: center; }
+        #lockScreen input, #lockScreen button { width: 100%; max-width: 260px; box-sizing: border-box; padding: 12px 14px; border-radius: 10px; font-size: 16px; }
+        #lockScreen input { border: 1px solid var(--border); background: #fff; outline: none; }
+        #lockScreen input:focus { border-color: var(--meat); }
+        #lockScreen button { border: none; background: var(--meat); color: #fff; font-weight: 600; cursor: pointer; }
+        #lockScreen button:disabled { opacity: .6; }
+        #lockError { min-height: 18px; font-size: 13px; color: var(--meat); }
     </style>
 </head>
 <body>
+
+    <!-- ===== 访问密码锁屏（轻量门禁：只挡随手打开，data.json 本身仍是公开明文）===== -->
+    <div id="lockScreen">
+        <div class="lock-icon">🔒</div>
+        <h2>家庭菜单</h2>
+        <p>请输入访问密码</p>
+        <input id="lockInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="密码">
+        <div id="lockError"></div>
+        <button id="lockBtn" onclick="submitLockPassword()">解锁</button>
+    </div>
+    <script>
+        // 已在本会话解锁过就直接隐藏锁屏（首屏绘制前执行）
+        try { if (sessionStorage.getItem('fm_unlocked_v1') === '1') document.getElementById('lockScreen').style.display = 'none'; } catch (e) {}
+    </script>
 
     <!-- ==================== 菜单浏览页 ==================== -->
     <div id="page-browse" class="page active">
@@ -957,7 +984,7 @@
         // data.json → 官方菜库（由管理员维护，推送到 GitHub 自动同步）
         // localStorage → 家人自己添加的菜 + 所有"想吃"标记
 
-        const APP_VERSION = '126';  // 每次更新菜品后改这个数字，APP自动刷新数据
+        const APP_VERSION = '127';  // 每次更新菜品后改这个数字，APP自动刷新数据
 
         const STORE_KEY = 'fm_dishes_v2';
         const WANT_KEY = 'fm_wants_v2';
@@ -2188,6 +2215,69 @@
             });
             list.addEventListener('mouseup', () => { clearTimeout(timer); });
             list.addEventListener('mouseleave', () => { clearTimeout(timer); });
+        })();
+
+        // ===== 访问密码锁屏（轻量门禁）=====
+        // 只存 PBKDF2 派生出的哈希，不存明文；data.json 仍是公开明文，锁屏只挡随手打开的人。
+        // 改密码：用 PBKDF2-SHA256(新密码, 新随机 16 字节 salt, 150000 次, 32 字节) 重新算出下面三行
+        const LOCK_SALT = '84eafea87387827b48d0938f254a2ca2';
+        const LOCK_ITER = 150000;
+        const LOCK_HASH = '56e91bc6c5ffad10a2792e6fba97f71f114c80abcd47a0f1ed8c4833004633e3';
+        const LOCK_UNLOCKED_KEY = 'fm_unlocked_v1';
+
+        function lockHexToBytes(hex) {
+            const out = new Uint8Array(hex.length / 2);
+            for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+            return out;
+        }
+        function lockBytesToHex(buf) {
+            return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+        }
+        async function lockDerive(password) {
+            const enc = new TextEncoder();
+            const baseKey = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+            const bits = await crypto.subtle.deriveBits(
+                { name: 'PBKDF2', salt: lockHexToBytes(LOCK_SALT), iterations: LOCK_ITER, hash: 'SHA-256' },
+                baseKey, 256
+            );
+            return lockBytesToHex(bits);
+        }
+        async function submitLockPassword() {
+            const input = document.getElementById('lockInput');
+            const err = document.getElementById('lockError');
+            const btn = document.getElementById('lockBtn');
+            if (btn.disabled) return;
+            const pw = input.value;
+            if (!pw) { err.textContent = '请输入密码'; return; }
+            err.textContent = '';
+            btn.disabled = true;
+            try {
+                if (!(window.crypto && crypto.subtle)) throw new Error('当前环境不支持安全校验');
+                const h = await lockDerive(pw);
+                if (h === LOCK_HASH) {
+                    try { sessionStorage.setItem(LOCK_UNLOCKED_KEY, '1'); } catch (e) {}
+                    document.getElementById('lockScreen').style.display = 'none';
+                    document.body.classList.remove('locked');
+                    input.value = '';
+                    btn.disabled = false;
+                    return;
+                }
+                err.textContent = '密码不对，再试试';
+                input.value = '';
+                input.focus();
+                await new Promise(r => setTimeout(r, 800));
+            } catch (e) {
+                err.textContent = '解锁失败：' + (e.message || e);
+            }
+            btn.disabled = false;
+        }
+        (function initLockScreen() {
+            const lock = document.getElementById('lockScreen');
+            if (!lock) return;
+            document.body.classList.toggle('locked', lock.style.display !== 'none');
+            const input = document.getElementById('lockInput');
+            input.addEventListener('keydown', e => { if (e.key === 'Enter') submitLockPassword(); });
+            if (lock.style.display !== 'none') setTimeout(() => input.focus(), 100);
         })();
 
         // ===== Init =====
